@@ -184,6 +184,13 @@ teammates. Keep entries short and current.
 
 ## Handoffs
 
+- 2026-12-16 - Claude: Admin Access now takes a required Name (stored in new
+  `admin_users.name`, shown first in the admin list; older rows show "No name yet" until
+  edited). HUMAN TODO: apply `supabase/migrations/20261216120000_admin_access_names.sql`
+  BEFORE the frontend deploys: the page calls the new `admin_grant_access(p_name, ...)`
+  signature, so granting fails until the SQL is in. Lint, Vite build and admin tests pass;
+  not exercised live.
+
 - 2026-12-16 - Claude: added a superadmin-only Admin Access page (`?page=access`,
   sidebar + mobile More) to grant, edit (branches / superadmin flag) and revoke
   `admin_users` rows. All writes go through SECURITY DEFINER RPCs in
@@ -440,6 +447,13 @@ teammates. Keep entries short and current.
 
 Record any edge function deploys, table/schema changes, RLS policy changes, or schema-cache
 reloads the human needs to apply manually.
+
+- Apply `supabase/migrations/20261216120000_admin_access_names.sql` (SQL editor) before
+  the Admin Access name change goes live. It adds `admin_users.name`, drops and recreates
+  `admin_list_access` / `admin_grant_access` with the name, and reloads the schema cache.
+  Verify: `SELECT proname, pg_get_function_identity_arguments(oid) FROM pg_proc WHERE
+  proname = 'admin_grant_access';` returns exactly one row:
+  `p_email text, p_name text, p_branch_ids uuid[], p_is_superadmin boolean`.
 
 - Apply `supabase/migrations/20261216090000_admin_access_management.sql` (SQL editor).
   It adds `admin_users.is_superadmin/created_at/granted_by_email`, the

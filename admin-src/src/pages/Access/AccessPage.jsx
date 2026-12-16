@@ -6,7 +6,7 @@ import styles from './AccessPage.module.css'
 // (supabase/migrations/20261216090000_admin_access_management.sql), which
 // re-check superadmin and enforce the revoke/demote guard rules server-side.
 
-const EMPTY_FORM = { email: '', branchIds: [], isSuperadmin: false }
+const EMPTY_FORM = { name: '', email: '', branchIds: [], isSuperadmin: false }
 
 function errorText(err) {
   return err?.dbMessage || err?.message || 'Something went wrong.'
@@ -65,6 +65,7 @@ export default function AccessPage({ currentAdmin }) {
   function startEdit(admin) {
     setEditing(admin.email)
     setForm({
+      name: admin.name ?? '',
       email: admin.email,
       branchIds: admin.branch_ids ?? [],
       isSuperadmin: !!admin.is_superadmin,
@@ -87,18 +88,20 @@ export default function AccessPage({ currentAdmin }) {
   async function save(e) {
     e.preventDefault()
     const email = form.email.trim().toLowerCase()
-    if (!email) return
+    const name  = form.name.trim().replace(/\s+/g, ' ')
+    if (!email || !name) return
     setSaving(true)
     setStatus(null)
     try {
       await sbRpc('admin_grant_access', {
         p_email: email,
+        p_name: name,
         // Every branch ticked is the same as "all branches" — store NULL so new
         // branches are included automatically.
         p_branch_ids: form.branchIds.length && form.branchIds.length < branches.length ? form.branchIds : null,
         p_is_superadmin: form.isSuperadmin,
       })
-      setStatus({ ok: true, text: editing ? `Updated access for ${email}.` : `${email} can now sign in to the admin dashboard.` })
+      setStatus({ ok: true, text: editing ? `Updated access for ${name}.` : `${name} (${email}) can now sign in to the admin dashboard.` })
       resetForm()
       await reload()
     } catch (err) {
@@ -109,11 +112,12 @@ export default function AccessPage({ currentAdmin }) {
   }
 
   async function revoke(admin) {
-    if (!window.confirm(`Revoke admin access for ${admin.email}?\n\nThey will be signed out of the dashboard on their next request.`)) return
+    const who = admin.name ? `${admin.name} (${admin.email})` : admin.email
+    if (!window.confirm(`Revoke admin access for ${who}?\n\nTheir dashboard data stops loading right away; they're signed out the next time their session is checked (on reload, or within the hour).`)) return
     setStatus(null)
     try {
       await sbRpc('admin_revoke_access', { p_email: admin.email })
-      setStatus({ ok: true, text: `Revoked access for ${admin.email}.` })
+      setStatus({ ok: true, text: `Revoked access for ${who}.` })
       if (editing === admin.email) resetForm()
       await reload()
     } catch (err) {
@@ -133,6 +137,20 @@ export default function AccessPage({ currentAdmin }) {
       <div className={styles.grid}>
         <form className={styles.card} onSubmit={save}>
           <p className={styles.cardLabel}>{editing ? 'Edit Access' : 'Grant Access'}</p>
+
+          <div className="fg">
+            <label className="fl" htmlFor="access-name">Name</label>
+            <input
+              id="access-name"
+              className="fi"
+              type="text"
+              autoComplete="off"
+              maxLength={80}
+              placeholder="Juan dela Cruz"
+              value={form.name}
+              onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
+            />
+          </div>
 
           <div className="fg">
             <label className="fl" htmlFor="access-email">Google account email</label>
@@ -175,7 +193,7 @@ export default function AccessPage({ currentAdmin }) {
           )}
 
           <div className={styles.actions}>
-            <button className="btn-primary" type="submit" disabled={saving || !form.email.trim()}>
+            <button className="btn-primary" type="submit" disabled={saving || !form.email.trim() || !form.name.trim()}>
               {saving ? 'Saving…' : editing ? 'Save changes' : 'Grant access'}
             </button>
             {editing && (
@@ -202,12 +220,12 @@ export default function AccessPage({ currentAdmin }) {
                   <li key={admin.id ?? admin.email} className={`${styles.row} ${editing === admin.email ? styles.rowEditing : ''}`}>
                     <div className={styles.rowMain}>
                       <div className={styles.rowEmail}>
-                        {admin.email}
+                        {admin.name || <span className={styles.noName}>No name yet</span>}
                         {admin.is_superadmin && <span className={styles.badge}>Superadmin</span>}
                         {isMe && <span className={styles.youBadge}>You</span>}
                       </div>
                       <div className={styles.rowMeta}>
-                        {branchLabel(admin.branch_ids)}
+                        {admin.email} · {branchLabel(admin.branch_ids)}
                         {admin.created_at && <> · added {formatDate(admin.created_at)}</>}
                         {admin.granted_by_email && <> · by {admin.granted_by_email}</>}
                       </div>
