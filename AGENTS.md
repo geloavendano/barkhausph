@@ -89,7 +89,9 @@ The built admin SPA in `/admin/` **is committed**. On pushes that touch `admin-s
 `.github/workflows/build-admin.yml` rebuilds `/admin/` and commits it back (concurrency
 guard prevents overlapping runs). If you change `admin-src` locally and push, either let
 the bot rebuild, or run `npm run build` and commit `/admin/` yourself in the same push to
-avoid a follow-up bot commit.
+avoid a follow-up bot commit. The bot commit must **not** contain `[skip ci]`: Cloudflare
+Pages skips building such commits, so the rebuilt admin silently never goes live
+(incident 2026-12-16, Admin Access page missing after deploy).
 
 `docs/` is publicly served (open question in the hosting decision whether it should stay public).
 

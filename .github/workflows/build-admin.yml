@@ -44,5 +44,8 @@ jobs:
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add admin/
-          git diff --cached --quiet || git commit -m "chore: build admin app [skip ci]"
+          # No [skip ci] here: Cloudflare Pages skips commits tagged that way, so the rebuilt
+          # /admin/ would never deploy. A GITHUB_TOKEN push can't re-trigger this workflow,
+          # and admin/ is outside the paths filter anyway.
+          git diff --cached --quiet || git commit -m "chore: build admin app"
           git push
