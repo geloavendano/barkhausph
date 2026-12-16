@@ -8,6 +8,7 @@ import CheckInPage   from './pages/CheckIn/CheckInPage'
 import CalendarPage  from './pages/Calendar/CalendarPage'
 import ResourcesPage from './pages/Resources/ResourcesPage'
 import ReportsPage   from './pages/Reports/ReportsPage'
+import AccessPage    from './pages/Access/AccessPage'
 
 const INTERNAL_OTHER_ROOM = {
   id: '__internal_other_room__',
@@ -19,7 +20,7 @@ const INTERNAL_OTHER_ROOM = {
 }
 
 const SESSION_RESTORE_TIMEOUT_MS = 10000
-const ADMIN_PAGES = new Set(['calendar', 'bookings', 'checkin', 'members', 'resources', 'reports'])
+const ADMIN_PAGES = new Set(['calendar', 'bookings', 'checkin', 'members', 'resources', 'reports', 'access'])
 
 function readAdminUrl() {
   const params = new URLSearchParams(window.location.search)
@@ -162,6 +163,8 @@ export default function App() {
         authUserId:  sess.user.id ?? null,
         email:       sess.user.email ?? adminRow.email ?? null,
         name,
+        // Missing column (pre-migration) reads as undefined → not a superadmin.
+        isSuperadmin: adminRow.is_superadmin === true,
       })
       setGreeting('Hi, ' + (name.split(' ')[0] || 'Admin'))
       // branch_ids restricts which branches this admin sees; null/empty = all.
@@ -243,6 +246,10 @@ export default function App() {
 
   if (!session || !allowed) return <Gate accessError={accessError} onClearAccessError={() => setAccessError('')} />
 
+  const isSuperadmin = currentAdmin?.isSuperadmin === true
+  // Non-superadmins who land on ?page=access see the Calendar instead.
+  const activePage = page === 'access' && !isSuperadmin ? 'calendar' : page
+
   const pageProps = { branches, currentBranchIdx: branchIdx, rooms, groomers, studios, currentAdmin }
 
   function handlePageChange(nextPage) {
@@ -276,14 +283,15 @@ export default function App() {
 
   return (
     <Shell
-      page={page}
+      page={activePage}
+      isSuperadmin={isSuperadmin}
       onPageChange={handlePageChange}
       greeting={greeting}
       branches={branches}
       branchIdx={branchIdx}
       onBranchChange={setBranchIdx}
       onSignOut={handleSignOut}
-      contentFill={page === 'calendar'}
+      contentFill={activePage === 'calendar'}
       coverageBranch={branches[branchIdx]}
       groomers={groomers}
       coverageRefreshKey={coverageRefreshKey}
@@ -293,12 +301,12 @@ export default function App() {
         handlePageChange('resources')
       }}
     >
-      {page === 'calendar'  && <CalendarPage  {...routedPageProps} />}
-      {page === 'bookings'  && <BookingsPage  {...routedPageProps} />}
-      {page === 'checkin'   && <CheckInPage   {...routedPageProps} />}
-      {page === 'members'   && <MembersPage   {...pageProps} />}
-      {page === 'reports'   && <ReportsPage   {...pageProps} />}
-      {page === 'resources' && (
+      {activePage === 'calendar'  && <CalendarPage  {...routedPageProps} />}
+      {activePage === 'bookings'  && <BookingsPage  {...routedPageProps} />}
+      {activePage === 'checkin'   && <CheckInPage   {...routedPageProps} />}
+      {activePage === 'members'   && <MembersPage   {...pageProps} />}
+      {activePage === 'reports'   && <ReportsPage   {...pageProps} />}
+      {activePage === 'resources' && (
         <ResourcesPage
           key={`${branches[branchIdx]?.id ?? 'branch'}:${inventoryTab}`}
           branches={branches}
@@ -310,6 +318,7 @@ export default function App() {
           }}
         />
       )}
+      {activePage === 'access' && <AccessPage currentAdmin={currentAdmin} />}
     </Shell>
   )
 }

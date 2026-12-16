@@ -90,6 +90,23 @@ export async function sbDelete(table, filter) {
   if (!res.ok) throw await restError(`DELETE ${table}`, res)
 }
 
+/** Call a Postgres function via PostgREST RPC. Throws with the DB error message. */
+export async function sbRpc(name, args = {}) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify(args),
+  })
+  if (!res.ok) {
+    const err = await restError(`RPC ${name}`, res)
+    // Surface the RAISE EXCEPTION text on its own so pages can show it to staff.
+    try { err.dbMessage = JSON.parse(err.message.replace(/^[^{]*/, '')).message } catch { /* keep raw */ }
+    throw err
+  }
+  const text = await res.text()
+  return text ? JSON.parse(text) : null
+}
+
 /** Invoke an authenticated Edge Function with the cached Admin access token. */
 export async function sbFunction(name, body) {
   const res = await fetch(`${SUPABASE_URL}/functions/v1/${name}`, {

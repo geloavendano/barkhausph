@@ -12,9 +12,11 @@ const NAV_ITEMS = [
   { key: 'reports',   icon: '📊', label: 'Reports'   },
 ]
 
+const ACCESS_ITEM = { key: 'access', icon: '🔑', label: 'Admin Access' }
+
 const GUIDE_LINK = { icon: '📖', label: 'Admin Guide', href: '/docs/admin-guide.html' }
 const MOBILE_PRIMARY = ['calendar', 'bookings', 'checkin']
-const MORE_ITEMS = [
+const BASE_MORE_ITEMS = [
   { key: 'members',   icon: '👤', label: 'Members'   },
   { key: 'resources', icon: '📦', label: 'Inventory' },
   { key: 'reports',   icon: '📊', label: 'Reports'   },
@@ -121,8 +123,12 @@ function UnassignedGroomingBanner({ branch, refreshKey, ready, onAssign }) {
   )
 }
 
-export default function Shell({ page, onPageChange, greeting, branches = [], branchIdx = 0, onBranchChange, onSignOut, contentFill, coverageBranch, groomers = [], coverageRefreshKey = 0, coverageReady = false, onOpenGroomerInventory, children }) {
+export default function Shell({ page, isSuperadmin = false, onPageChange, greeting, branches = [], branchIdx = 0, onBranchChange, onSignOut, contentFill, coverageBranch, groomers = [], coverageRefreshKey = 0, coverageReady = false, onOpenGroomerInventory, children }) {
   const [moreOpen, setMoreOpen] = useState(false)
+  const navItems  = isSuperadmin ? [...NAV_ITEMS, ACCESS_ITEM] : NAV_ITEMS
+  const MORE_ITEMS = isSuperadmin
+    ? [...BASE_MORE_ITEMS.slice(0, -1), ACCESS_ITEM, GUIDE_LINK]
+    : BASE_MORE_ITEMS
 
   // Signal the open "More" sheet to fixed-position siblings (e.g. the FAB),
   // which lift above the sheet so they don't cover its items on mobile.
@@ -185,7 +191,7 @@ export default function Shell({ page, onPageChange, greeting, branches = [], bra
       <div className={styles.body}>
         {/* Sidebar nav (desktop) */}
         <nav className={styles.sidebar}>
-          {NAV_ITEMS.map(item => (
+          {navItems.map(item => (
             <button
               key={item.key}
               className={`${styles.navBtn} ${page === item.key ? styles.active : ''}`}

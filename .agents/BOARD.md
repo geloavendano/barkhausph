@@ -184,6 +184,18 @@ teammates. Keep entries short and current.
 
 ## Handoffs
 
+- 2026-12-16 - Claude: added a superadmin-only Admin Access page (`?page=access`,
+  sidebar + mobile More) to grant, edit (branches / superadmin flag) and revoke
+  `admin_users` rows. All writes go through SECURITY DEFINER RPCs in
+  `supabase/migrations/20261216090000_admin_access_management.sql`; revoke DELETEs
+  the row because every RLS policy keys on row existence. Guards: a superadmin can't
+  revoke/demote themselves, and the last superadmin can't be removed. Emails are
+  stored lower-cased. HUMAN TODO: apply the migration, then bootstrap the first
+  superadmin (see Supabase Manual Queue). The nav item stays hidden until
+  `is_superadmin` exists and is true; the page also hides Revoke and locks the
+  superadmin checkbox on your own row. Pushed to main; the workflow rebuilds `/admin/`. New page lint + full Vite build pass;
+  not exercised live (needs the migration + a Google sign-in).
+
 - 2026-10-27 - Claude Code: release executed with Gelo. PR #77 merged early, rolled forward (backend
   deployed 19:13 PHT), Gate B passed on real booking BH-25691C (webhook-recorded), Pages custom domains
   + www→apex redirect live, `MAX_ORDER_ITEMS=20`, cart ON (#79, real-money 2-item test skipped by
@@ -428,6 +440,14 @@ teammates. Keep entries short and current.
 
 Record any edge function deploys, table/schema changes, RLS policy changes, or schema-cache
 reloads the human needs to apply manually.
+
+- Apply `supabase/migrations/20261216090000_admin_access_management.sql` (SQL editor).
+  It adds `admin_users.is_superadmin/created_at/granted_by_email`, the
+  `admin_list_access` / `admin_grant_access` / `admin_revoke_access` RPCs, and runs
+  the schema-cache NOTIFY. Then bootstrap one superadmin:
+  `UPDATE public.admin_users SET is_superadmin = true WHERE lower(email) = lower('<your-google-email>');`
+  Verify: `SELECT email, is_superadmin FROM public.admin_users ORDER BY is_superadmin DESC;`
+  shows exactly that row as true; reload `/admin/?page=access` and the page lists all admins.
 
 - Deploy the hotel block enforcement functions with default JWT verification:
   `supabase functions deploy submit-booking --project-ref dxttnbtfhpanyiyduevn`,
